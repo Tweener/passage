@@ -86,6 +86,7 @@ internal class PassageAppleGatekeeperIos(
             name = rawCredential.formattedName,
             email = rawCredential.email,
             rawNonce = rawCredential.rawNonce,
+            authorizationCode = rawCredential.authorizationCode,
         )
     }.onFailure { throwable ->
         println("Couldn't retrieve the credential with Apple provider: $throwable")
@@ -166,6 +167,7 @@ private class AppleRawCredential(
     val formattedName: String?,
     val email: String?,
     val rawNonce: String,
+    val authorizationCode: String?,
 )
 
 private class AuthorizationControllerDelegate(
@@ -185,6 +187,7 @@ private class AuthorizationControllerDelegate(
             requireNotNullOrThrow(idTokenString) { PassageAppleGatekeeperException(message = "Unable to serialize token string from data: ${appleIDToken.debugDescription}") }
 
             val fullName = appleIDCredential.fullName
+            val authorizationCode = appleIDCredential.authorizationCode?.let { NSString.create(data = it, encoding = NSUTF8StringEncoding)?.toString() }
 
             onResponse(
                 Result.success(
@@ -194,6 +197,7 @@ private class AuthorizationControllerDelegate(
                         formattedName = fullName?.let { formatPersonName(it) },
                         email = appleIDCredential.email,
                         rawNonce = nonce,
+                        authorizationCode = authorizationCode,
                     )
                 )
             )
