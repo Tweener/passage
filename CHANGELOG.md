@@ -1,6 +1,9 @@
 
 # Changelog
 
+## [1.9.3] - December 13th, 2026
+- ✨ **`[FEATURE]`**: 🍎 `PassageAppleCredential` now carries Apple's `authorizationCode` (single use, valid for five minutes), so a backend can exchange it for a refresh token and revoke the user's Sign in with Apple authorization when they delete their account (App Store Review Guideline 5.1.1(v)). It is a new optional property with a `null` default, so existing code keeps compiling.
+
 ## [1.9.2] - November 16th, 2026
 - 🔄 Update Firebase GitLive to 2.8.0.
 - 📦 **`[BUILD]`**: 🍎 GitLive 2.8.0 is built against firebase-ios-sdk 12.19. Apps embedding Passage must move their own Firebase iOS SDK (Swift Package Manager or CocoaPods) to 12.19.0 or later in the same change: keeping 11.x next to GitLive 2.8.0 crashes at launch. The minimum iOS version stays 15.0.

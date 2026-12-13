@@ -321,12 +321,12 @@ result.fold(
 ```kotlin
 val result = passage.retrieveAppleCredential()
 result.fold(
-    onSuccess = { credential -> myBackend.signInWithApple(identityToken = credential.identityToken, rawNonce = credential.rawNonce) },
+    onSuccess = { credential -> myBackend.signInWithApple(identityToken = credential.identityToken, rawNonce = credential.rawNonce, authorizationCode = credential.authorizationCode) },
     onFailure = { error -> Log.e("Passage", "Couldn't retrieve the credential", error) }
 )
 ```
 
-`PassageAppleCredential` exposes the `identityToken` and the `rawNonce`, plus the `name` and `email`.
+`PassageAppleCredential` exposes the `identityToken`, the `rawNonce` and the `authorizationCode`, plus the `name` and `email`. The `authorizationCode` is single-use and valid for five minutes: exchange it on your backend at Apple's token endpoint for a refresh token, which you need to revoke the user's authorization when they delete their account (App Store Review Guideline 5.1.1(v)).
 
 > [!WARNING]
 > Apple delivers the user's `name` and `email` **only on the first authorization**; they are `null` on every subsequent sign-in. Capture and forward them the first time, or they are lost. As with `authenticateWithApple()`, retrieving an Apple credential only works on iOS.
