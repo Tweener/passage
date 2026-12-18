@@ -45,3 +45,15 @@ internal fun Throwable.toPassageAuthThrowable(): Throwable =
 
         else -> this
     }
+
+/**
+ * Logs a failure with [failure] as its description, and converts its error with [toPassageAuthThrowable].
+ */
+internal fun <T> Result<T>.toPassageAuthResult(failure: String): Result<T> =
+    fold(
+        onSuccess = { Result.success(it) },
+        onFailure = { throwable ->
+            println("$failure: $throwable")
+            Result.failure(throwable.toPassageAuthThrowable())
+        },
+    )

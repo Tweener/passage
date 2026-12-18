@@ -10,7 +10,7 @@ import com.tweener.passage.error.PassageCanceledException
 import com.tweener.passage.error.PassageGatekeeperUnknownEntrantException
 import com.tweener.passage.gatekeeper.apple.error.PassageAppleGatekeeperException
 import com.tweener.passage.mapper.toEntrant
-import com.tweener.passage.mapper.toPassageAuthThrowable
+import com.tweener.passage.mapper.toPassageAuthResult
 import com.tweener.passage.model.Entrant
 import com.tweener.passage.model.PassageAppleCredential
 import dev.gitlive.firebase.auth.AuthCredential
@@ -98,13 +98,7 @@ internal class PassageAppleGatekeeperIos(
     override suspend fun signIn(credential: PassageAppleCredential): Result<Entrant> = suspendCatching {
         firebaseAuth.signInWithCredential(authCredential = credential.toFirebaseCredential()).user?.toEntrant()
             ?: throw PassageGatekeeperUnknownEntrantException()
-    }.fold(
-        onSuccess = { Result.success(it) },
-        onFailure = { throwable ->
-            println("Couldn't sign in the user with the Apple credential: $throwable")
-            Result.failure(throwable.toPassageAuthThrowable())
-        }
-    )
+    }.toPassageAuthResult(failure = "Couldn't sign in the user with the Apple credential")
 
     override suspend fun reauthenticate(): Result<Unit> =
         retrieveCredential().fold(
@@ -115,13 +109,7 @@ internal class PassageAppleGatekeeperIos(
     override suspend fun reauthenticate(credential: PassageAppleCredential): Result<Unit> = suspendCatching {
         firebaseAuth.currentUser?.reauthenticate(credential = credential.toFirebaseCredential())
             ?: throw PassageGatekeeperUnknownEntrantException()
-    }.fold(
-        onSuccess = { Result.success(it) },
-        onFailure = { throwable ->
-            println("Couldn't reauthenticate the user with the Apple credential: $throwable")
-            Result.failure(throwable.toPassageAuthThrowable())
-        }
-    )
+    }.toPassageAuthResult(failure = "Couldn't reauthenticate the user with the Apple credential")
 
     @OptIn(ExperimentalForeignApi::class)
     override suspend fun revokeAuthorization(authorizationCode: String): Result<Unit> = suspendCancellableCoroutine { continuation ->

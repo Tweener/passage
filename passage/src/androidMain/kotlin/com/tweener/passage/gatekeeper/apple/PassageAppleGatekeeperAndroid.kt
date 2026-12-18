@@ -1,7 +1,6 @@
 package com.tweener.passage.gatekeeper.apple
 
 import com.tweener.kmpkit.Platform
-import com.tweener.kmpkit.thread.suspendCatching
 import com.tweener.passage.error.PassageGatekeeperNotImplementedException
 import com.tweener.passage.model.Entrant
 import com.tweener.passage.model.GatekeeperType
@@ -33,44 +32,32 @@ internal class PassageAppleGatekeeperAndroid : PassageAppleGatekeeper() {
      * @return A [Result] containing the exception indicating not implemented functionality.
      * @throws PassageGatekeeperNotImplementedException Always thrown to indicate lack of support.
      */
-    override suspend fun signIn(params: Unit): Result<Entrant> = suspendCatching {
-        throw PassageGatekeeperNotImplementedException(gatekeeper = GatekeeperType.APPLE, platform = Platform.ANDROID)
-    }
+    override suspend fun signIn(params: Unit): Result<Entrant> = notImplemented()
 
     /**
      * Not supported on Android: always fails with [PassageGatekeeperNotImplementedException].
      */
-    override suspend fun retrieveCredential(): Result<PassageAppleCredential> = suspendCatching {
-        throw PassageGatekeeperNotImplementedException(gatekeeper = GatekeeperType.APPLE, platform = Platform.ANDROID)
-    }
+    override suspend fun retrieveCredential(): Result<PassageAppleCredential> = notImplemented()
 
     /**
      * Not supported on Android: always fails with [PassageGatekeeperNotImplementedException].
      */
-    override suspend fun signIn(credential: PassageAppleCredential): Result<Entrant> = suspendCatching {
-        throw PassageGatekeeperNotImplementedException(gatekeeper = GatekeeperType.APPLE, platform = Platform.ANDROID)
-    }
+    override suspend fun signIn(credential: PassageAppleCredential): Result<Entrant> = notImplemented()
 
     /**
      * Not supported on Android: always fails with [PassageGatekeeperNotImplementedException].
      */
-    override suspend fun reauthenticate(): Result<Unit> = suspendCatching {
-        throw PassageGatekeeperNotImplementedException(gatekeeper = GatekeeperType.APPLE, platform = Platform.ANDROID)
-    }
+    override suspend fun reauthenticate(): Result<Unit> = notImplemented()
 
     /**
      * Not supported on Android: always fails with [PassageGatekeeperNotImplementedException].
      */
-    override suspend fun reauthenticate(credential: PassageAppleCredential): Result<Unit> = suspendCatching {
-        throw PassageGatekeeperNotImplementedException(gatekeeper = GatekeeperType.APPLE, platform = Platform.ANDROID)
-    }
+    override suspend fun reauthenticate(credential: PassageAppleCredential): Result<Unit> = notImplemented()
 
     /**
      * Not supported on Android: always fails with [PassageGatekeeperNotImplementedException].
      */
-    override suspend fun revokeAuthorization(authorizationCode: String): Result<Unit> = suspendCatching {
-        throw PassageGatekeeperNotImplementedException(gatekeeper = GatekeeperType.APPLE, platform = Platform.ANDROID)
-    }
+    override suspend fun revokeAuthorization(authorizationCode: String): Result<Unit> = notImplemented()
 
     /**
      * Signs out the current user for Apple Sign-In on Android.
@@ -80,4 +67,7 @@ internal class PassageAppleGatekeeperAndroid : PassageAppleGatekeeper() {
     override suspend fun signOut() {
         // Nothing to do here
     }
+
+    private fun <T> notImplemented(): Result<T> =
+        Result.failure(PassageGatekeeperNotImplementedException(gatekeeper = GatekeeperType.APPLE, platform = Platform.ANDROID))
 }

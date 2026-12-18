@@ -9,7 +9,7 @@ import com.tweener.passage.gatekeeper.email.model.PassageEmailVerificationParams
 import com.tweener.passage.gatekeeper.email.model.PassageForgotPasswordParams
 import com.tweener.passage.gatekeeper.email.model.PassageSignInLinkToEmailParams
 import com.tweener.passage.mapper.toEntrant
-import com.tweener.passage.mapper.toPassageAuthThrowable
+import com.tweener.passage.mapper.toPassageAuthResult
 import com.tweener.passage.model.Entrant
 import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.auth.ActionCodeResult
@@ -39,13 +39,7 @@ internal class PassageEmailGatekeeper(
     override suspend fun signIn(params: PassageEmailAuthParams): Result<Entrant> = suspendCatching {
         firebaseAuth.signInWithEmailAndPassword(email = params.email, password = params.password).user?.toEntrant()
             ?: throw PassageGatekeeperUnknownEntrantException()
-    }.fold(
-        onSuccess = { Result.success(it) },
-        onFailure = { throwable ->
-            println("Couldn't sign in the user: $throwable")
-            Result.failure(throwable.toPassageAuthThrowable())
-        }
-    )
+    }.toPassageAuthResult(failure = "Couldn't sign in the user")
 
     override suspend fun signOut() {
         // Nothing to do here
@@ -54,25 +48,13 @@ internal class PassageEmailGatekeeper(
     suspend fun signUp(params: PassageEmailAuthParams): Result<Entrant> = suspendCatching {
         firebaseAuth.createUserWithEmailAndPassword(email = params.email, password = params.password).user?.toEntrant()
             ?: throw PassageGatekeeperUnknownEntrantException()
-    }.fold(
-        onSuccess = { Result.success(it) },
-        onFailure = { throwable ->
-            println("Couldn't sign up the user: $throwable")
-            Result.failure(throwable.toPassageAuthThrowable())
-        }
-    )
+    }.toPassageAuthResult(failure = "Couldn't sign up the user")
 
     suspend fun reauthenticate(params: PassageEmailAuthParams): Result<Unit> = suspendCatching {
         val firebaseCredential = EmailAuthProvider.credential(email = params.email, password = params.password)
         firebaseAuth.currentUser?.reauthenticate(credential = firebaseCredential)
             ?: throw PassageGatekeeperUnknownEntrantException()
-    }.fold(
-        onSuccess = { Result.success(it) },
-        onFailure = { throwable ->
-            println("Couldn't reauthenticate the user: $throwable")
-            Result.failure(throwable.toPassageAuthThrowable())
-        }
-    )
+    }.toPassageAuthResult(failure = "Couldn't reauthenticate the user")
 
     /**
      * Sends a password reset email with specified parameters.
@@ -101,13 +83,7 @@ internal class PassageEmailGatekeeper(
      */
     suspend fun sendPasswordResetEmail(email: String, actionCodeSettings: ActionCodeSettings? = null): Result<Unit> = suspendCatching {
         firebaseAuth.sendPasswordResetEmail(email = email, actionCodeSettings = actionCodeSettings)
-    }.fold(
-        onSuccess = { Result.success(it) },
-        onFailure = { throwable ->
-            println("Couldn't send reset password email: $throwable")
-            Result.failure(throwable.toPassageAuthThrowable())
-        }
-    )
+    }.toPassageAuthResult(failure = "Couldn't send reset password email")
 
     /**
      * Handles the password reset process using the provided out-of-band (OOB) code.
@@ -121,13 +97,7 @@ internal class PassageEmailGatekeeper(
     suspend fun handlePasswordResetCode(oobCode: String): Result<EmailAddress> = suspendCatching {
         val email = firebaseAuth.verifyPasswordResetCode(code = oobCode)
         EmailAddress(email = email)
-    }.fold(
-        onSuccess = { Result.success(it) },
-        onFailure = { throwable ->
-            println("Couldn't verify the oobCode from the password reset email: $throwable")
-            Result.failure(throwable.toPassageAuthThrowable())
-        }
-    )
+    }.toPassageAuthResult(failure = "Couldn't verify the oobCode from the password reset email")
 
     /**
      * Confirms a password reset operation using the provided out-of-band code and new password.
@@ -141,13 +111,7 @@ internal class PassageEmailGatekeeper(
      */
     suspend fun confirmResetPassword(oobCode: String, newPassword: String): Result<Unit> = suspendCatching {
         firebaseAuth.confirmPasswordReset(code = oobCode, newPassword = newPassword)
-    }.fold(
-        onSuccess = { Result.success(it) },
-        onFailure = { throwable ->
-            println("Couldn't confirm the password reset: $throwable")
-            Result.failure(throwable.toPassageAuthThrowable())
-        }
-    )
+    }.toPassageAuthResult(failure = "Couldn't confirm the password reset")
 
     /**
      * Sends an email address verification email with specified parameters.
@@ -176,13 +140,7 @@ internal class PassageEmailGatekeeper(
     suspend fun sendEmailVerification(actionCodeSettings: ActionCodeSettings? = null): Result<Unit> = suspendCatching {
         firebaseAuth.currentUser?.sendEmailVerification(actionCodeSettings = actionCodeSettings)
             ?: throw PassageGatekeeperUnknownEntrantException()
-    }.fold(
-        onSuccess = { Result.success(it) },
-        onFailure = { throwable ->
-            println("Couldn't send email address verification email: $throwable")
-            Result.failure(throwable.toPassageAuthThrowable())
-        }
-    )
+    }.toPassageAuthResult(failure = "Couldn't send email address verification email")
 
     /**
      * Handles the email verification process using the provided out-of-band (OOB) code.
@@ -195,13 +153,7 @@ internal class PassageEmailGatekeeper(
      * @return A [Result] containing the success or failure of the email verification process.
      */
     suspend fun handleEmailVerificationCode(oobCode: String) =
-        handleOobCode<ActionCodeResult.VerifyEmail>(oobCode = oobCode).fold(
-            onSuccess = { Result.success(it) },
-            onFailure = { throwable ->
-                println("Couldn't verify the oobCode from the email verification email: $throwable")
-                Result.failure(throwable.toPassageAuthThrowable())
-            }
-        )
+        handleOobCode<ActionCodeResult.VerifyEmail>(oobCode = oobCode).toPassageAuthResult(failure = "Couldn't verify the oobCode from the email verification email")
 
     /**
      * Sends a sign-in link to the specified email address with the provided parameters.
@@ -220,13 +172,7 @@ internal class PassageEmailGatekeeper(
         )
 
         firebaseAuth.sendSignInLinkToEmail(email = params.email, actionCodeSettings = actionCodeSettings)
-    }.fold(
-        onSuccess = { Result.success(it) },
-        onFailure = { throwable ->
-            println("Couldn't send sign-in link to email: $throwable")
-            Result.failure(throwable.toPassageAuthThrowable())
-        }
-    )
+    }.toPassageAuthResult(failure = "Couldn't send sign-in link to email")
 
     /**
      * Handles the sign-in process using the provided email and sign-in link.
@@ -240,13 +186,7 @@ internal class PassageEmailGatekeeper(
 
         firebaseAuth.signInWithEmailLink(email = email, link = emailLink).user?.toEntrant()
             ?: throw PassageGatekeeperUnknownEntrantException()
-    }.fold(
-        onSuccess = { Result.success(it) },
-        onFailure = { throwable ->
-            println("Couldn't sign in the user with the email link: $throwable")
-            Result.failure(throwable.toPassageAuthThrowable())
-        }
-    )
+    }.toPassageAuthResult(failure = "Couldn't sign in the user with the email link")
 
     private fun buildActionCodeSettings(
         url: String,

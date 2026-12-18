@@ -4,7 +4,7 @@ import com.tweener.kmpkit.thread.suspendCatching
 import com.tweener.passage.error.PassageGatekeeperUnknownEntrantException
 import com.tweener.passage.gatekeeper.PassageGatekeeper
 import com.tweener.passage.mapper.toEntrant
-import com.tweener.passage.mapper.toPassageAuthThrowable
+import com.tweener.passage.mapper.toPassageAuthResult
 import com.tweener.passage.model.Entrant
 import com.tweener.passage.model.PassageGoogleCredential
 import dev.gitlive.firebase.auth.AuthCredential
@@ -58,13 +58,7 @@ internal abstract class PassageGoogleGatekeeper(
      */
     suspend fun signIn(credential: PassageGoogleCredential): Result<Entrant> = suspendCatching {
         signInToFirebase(credential = credential)
-    }.fold(
-        onSuccess = { Result.success(it) },
-        onFailure = { throwable ->
-            println("Couldn't sign in the user with the Google credential: $throwable")
-            Result.failure(throwable.toPassageAuthThrowable())
-        }
-    )
+    }.toPassageAuthResult(failure = "Couldn't sign in the user with the Google credential")
 
     /**
      * Re-authenticates the current user with a credential that was already retrieved, without showing any UI.
@@ -73,13 +67,7 @@ internal abstract class PassageGoogleGatekeeper(
      */
     suspend fun reauthenticate(credential: PassageGoogleCredential): Result<Unit> = suspendCatching {
         reauthenticateToFirebase(credential = credential)
-    }.fold(
-        onSuccess = { Result.success(it) },
-        onFailure = { throwable ->
-            println("Couldn't reauthenticate the user with the Google credential: $throwable")
-            Result.failure(throwable.toPassageAuthThrowable())
-        }
-    )
+    }.toPassageAuthResult(failure = "Couldn't reauthenticate the user with the Google credential")
 
     protected suspend fun signInToFirebase(credential: PassageGoogleCredential): Entrant =
         firebaseAuth.signInWithCredential(authCredential = credential.toFirebaseCredential()).user?.toEntrant()
