@@ -1,7 +1,7 @@
 
 # Changelog
 
-## [1.10.0] - Unreleased
+## [1.10.0] - December 18th, 2026
 - ✨ **`[FEATURE]`**: `sendEmailVerification()` and `sendPasswordResetEmail(email)` send the emails with no link settings. The link opens Firebase's own page in the browser, so neither a custom domain nor Firebase Hosting is needed. The versions that take a `hostingDomain` work as before.
 - ✨ **`[FEATURE]`**: `authenticateWithGoogle(credential)`, `authenticateWithApple(credential)`, `reauthenticateWithGoogle(credential)` and `reauthenticateWithApple(credential)` use a credential already returned by `retrieveGoogleCredential()` or `retrieveAppleCredential()`, without showing the provider's UI again.
 - ✨ **`[FEATURE]`**: 🍎 `reauthenticateWithApple()`, which the README documented but did not exist.
