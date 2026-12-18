@@ -1,7 +1,9 @@
 package com.tweener.passage
 
 import androidx.compose.runtime.Composable
+import com.tweener.kmpkit.thread.suspendCatching
 import com.tweener.passage.error.PassageGatekeeperNotConfiguredException
+import com.tweener.passage.error.PassageRecentLoginRequiredException
 import com.tweener.passage.gatekeeper.apple.PassageAppleGatekeeper
 import com.tweener.passage.gatekeeper.email.EmailAddress
 import com.tweener.passage.gatekeeper.email.PassageEmailGatekeeper
@@ -12,6 +14,7 @@ import com.tweener.passage.gatekeeper.email.model.PassageResetPasswordParams
 import com.tweener.passage.gatekeeper.email.model.PassageSignInLinkToEmailParams
 import com.tweener.passage.gatekeeper.google.PassageGoogleGatekeeper
 import com.tweener.passage.mapper.toEntrant
+import com.tweener.passage.mapper.toPassageAuthThrowable
 import com.tweener.passage.model.AppleGatekeeperConfiguration
 import com.tweener.passage.model.EmailPasswordGatekeeperConfiguration
 import com.tweener.passage.model.Entrant
@@ -152,9 +155,12 @@ abstract class Passage {
 
     /**
      * Deletes the currently authenticated user from Firebase.
+     *
+     * @throws PassageRecentLoginRequiredException if the user signed in too long ago: re-authenticate them, then call this again.
      */
     suspend fun deleteCurrentUser() {
-        firebaseAuth.currentUser?.delete()
+        suspendCatching { firebaseAuth.currentUser?.delete() }
+            .onFailure { throwable -> throw throwable.toPassageAuthThrowable() }
     }
 
     /**
@@ -187,6 +193,17 @@ abstract class Passage {
             ?: Result.failure(PassageGatekeeperNotConfiguredException(gatekeeper = GatekeeperType.GOOGLE))
 
     /**
+     * Signs in to Firebase with a Google credential already returned by [retrieveGoogleCredential], without showing any UI.
+     *
+     * @param credential The Google credential.
+     * @return A [Result] containing the authenticated [Entrant] or an error if the operation fails.
+     */
+    suspend fun authenticateWithGoogle(credential: PassageGoogleCredential): Result<Entrant> =
+        googleGatekeeper
+            ?.signIn(credential = credential)
+            ?: Result.failure(PassageGatekeeperNotConfiguredException(gatekeeper = GatekeeperType.GOOGLE))
+
+    /**
      * Re-authenticates the currently authenticated user with Google.
      *
      * @return A [Result] indicating success or failure.
@@ -194,6 +211,17 @@ abstract class Passage {
     suspend fun reauthenticateWithGoogle(): Result<Unit> =
         googleGatekeeper
             ?.reauthenticate()
+            ?: Result.failure(PassageGatekeeperNotConfiguredException(gatekeeper = GatekeeperType.GOOGLE))
+
+    /**
+     * Re-authenticates the current user with a Google credential already returned by [retrieveGoogleCredential], without showing any UI.
+     *
+     * @param credential The Google credential.
+     * @return A [Result] indicating success or failure.
+     */
+    suspend fun reauthenticateWithGoogle(credential: PassageGoogleCredential): Result<Unit> =
+        googleGatekeeper
+            ?.reauthenticate(credential = credential)
             ?: Result.failure(PassageGatekeeperNotConfiguredException(gatekeeper = GatekeeperType.GOOGLE))
 
     /**
@@ -230,6 +258,53 @@ abstract class Passage {
     suspend fun authenticateWithApple(): Result<Entrant> =
         appleGatekeeper
             ?.signIn(Unit)
+            ?: Result.failure(PassageGatekeeperNotConfiguredException(gatekeeper = GatekeeperType.APPLE))
+
+    /**
+     * Signs in to Firebase with an Apple credential already returned by [retrieveAppleCredential], without showing any UI.
+     *
+     * @param credential The Apple credential.
+     * @return A [Result] containing the authenticated [Entrant] or an error if the operation fails.
+     */
+    suspend fun authenticateWithApple(credential: PassageAppleCredential): Result<Entrant> =
+        appleGatekeeper
+            ?.signIn(credential = credential)
+            ?: Result.failure(PassageGatekeeperNotConfiguredException(gatekeeper = GatekeeperType.APPLE))
+
+    /**
+     * Re-authenticates the currently authenticated user with Apple.
+     *
+     * To also revoke the authorization afterwards, use [retrieveAppleCredential] and the other overload: it needs the
+     * authorization code this one does not return.
+     *
+     * @return A [Result] indicating success or failure.
+     */
+    suspend fun reauthenticateWithApple(): Result<Unit> =
+        appleGatekeeper
+            ?.reauthenticate()
+            ?: Result.failure(PassageGatekeeperNotConfiguredException(gatekeeper = GatekeeperType.APPLE))
+
+    /**
+     * Re-authenticates the current user with an Apple credential already returned by [retrieveAppleCredential], without showing any UI.
+     *
+     * @param credential The Apple credential.
+     * @return A [Result] indicating success or failure.
+     */
+    suspend fun reauthenticateWithApple(credential: PassageAppleCredential): Result<Unit> =
+        appleGatekeeper
+            ?.reauthenticate(credential = credential)
+            ?: Result.failure(PassageGatekeeperNotConfiguredException(gatekeeper = GatekeeperType.APPLE))
+
+    /**
+     * Revokes the user's Sign in with Apple authorization for this app. Apple requires it when the user deletes their account
+     * (App Store Review Guideline 5.1.1(v)). Call it before [deleteCurrentUser].
+     *
+     * @param authorizationCode The [PassageAppleCredential.authorizationCode] of a credential just retrieved: it works once, for five minutes.
+     * @return A [Result] indicating success or failure.
+     */
+    suspend fun revokeAppleAuthorization(authorizationCode: String): Result<Unit> =
+        appleGatekeeper
+            ?.revokeAuthorization(authorizationCode = authorizationCode)
             ?: Result.failure(PassageGatekeeperNotConfiguredException(gatekeeper = GatekeeperType.APPLE))
 
     /**
@@ -308,6 +383,17 @@ abstract class Passage {
             ?: Result.failure(PassageGatekeeperNotConfiguredException(gatekeeper = GatekeeperType.EMAIL_PASSWORD))
 
     /**
+     * Sends a password reset email with no link settings: the user picks the new password on Firebase's own page, in the browser.
+     * This needs neither a custom domain nor Firebase Hosting.
+     *
+     * @param email The email address to send the password reset email to.
+     */
+    suspend fun sendPasswordResetEmail(email: String): Result<Unit> =
+        emailGatekeeper
+            ?.sendPasswordResetEmail(email = email)
+            ?: Result.failure(PassageGatekeeperNotConfiguredException(gatekeeper = GatekeeperType.EMAIL_PASSWORD))
+
+    /**
      * Handles the password reset process using the provided out-of-band (OOB) code.
      *
      * This method verifies the password reset action code, applies it to confirm the password reset,
@@ -342,6 +428,17 @@ abstract class Passage {
     suspend fun sendEmailVerification(params: PassageEmailVerificationParams): Result<Unit> =
         emailGatekeeper
             ?.sendEmailVerification(params = params)
+            ?: Result.failure(PassageGatekeeperNotConfiguredException(gatekeeper = GatekeeperType.EMAIL_PASSWORD))
+
+    /**
+     * Sends the current user an email address verification email with no link settings: the link opens Firebase's own page, in
+     * the browser. This needs neither a custom domain nor Firebase Hosting.
+     *
+     * The app is not told when it is done: the user has to sign in again for [Entrant.isEmailVerified] to change.
+     */
+    suspend fun sendEmailVerification(): Result<Unit> =
+        emailGatekeeper
+            ?.sendEmailVerification()
             ?: Result.failure(PassageGatekeeperNotConfiguredException(gatekeeper = GatekeeperType.EMAIL_PASSWORD))
 
     /**

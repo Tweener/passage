@@ -4,13 +4,10 @@ import cocoapods.GoogleSignIn.GIDSignIn
 import com.tweener.kmpkit.utils.safeLet
 import com.tweener.kmpkit.thread.suspendCatching
 import com.tweener.passage.error.PassageCanceledException
-import com.tweener.passage.error.PassageGatekeeperUnknownEntrantException
 import com.tweener.passage.gatekeeper.google.error.PassageGoogleGatekeeperException
-import com.tweener.passage.mapper.toEntrant
 import com.tweener.passage.model.Entrant
 import com.tweener.passage.model.PassageGoogleCredential
 import dev.gitlive.firebase.auth.FirebaseAuth
-import dev.gitlive.firebase.auth.GoogleAuthProvider
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSError
 import platform.UIKit.UIApplication
@@ -37,9 +34,9 @@ import kotlin.coroutines.suspendCoroutine
  * @since 01/12/2024
  */
 internal class PassageGoogleGatekeeperIos(
-    private val firebaseAuth: FirebaseAuth,
+    firebaseAuth: FirebaseAuth,
     serverClientId: String,
-) : PassageGoogleGatekeeper(serverClientId = serverClientId) {
+) : PassageGoogleGatekeeper(firebaseAuth = firebaseAuth, serverClientId = serverClientId) {
 
     /**
      * Signs in a user using Google Sign-In on iOS.
@@ -53,11 +50,7 @@ internal class PassageGoogleGatekeeperIos(
      */
     override suspend fun signIn(params: Unit): Result<Entrant> = suspendCatching {
         retrieveGoogleCredential().fold(
-            onSuccess = { credential ->
-                val firebaseCredential = GoogleAuthProvider.credential(idToken = credential.idToken, accessToken = credential.accessToken)
-                firebaseAuth.signInWithCredential(authCredential = firebaseCredential).user?.toEntrant()
-                    ?: throw PassageGatekeeperUnknownEntrantException()
-            },
+            onSuccess = { credential -> signInToFirebase(credential = credential) },
             onFailure = { throwable -> throw throwable },
         )
     }.onFailure { throwable ->
@@ -93,11 +86,7 @@ internal class PassageGoogleGatekeeperIos(
      */
     override suspend fun reauthenticate(): Result<Unit> = suspendCatching {
         retrieveGoogleCredential().fold(
-            onSuccess = { credential ->
-                val firebaseCredential = GoogleAuthProvider.credential(idToken = credential.idToken, accessToken = credential.accessToken)
-                firebaseAuth.currentUser?.reauthenticate(credential = firebaseCredential)
-                    ?: throw PassageGatekeeperUnknownEntrantException()
-            },
+            onSuccess = { credential -> reauthenticateToFirebase(credential = credential) },
             onFailure = { throwable -> throw throwable },
         )
     }.onFailure { throwable ->

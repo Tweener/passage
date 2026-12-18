@@ -10,8 +10,10 @@ import com.tweener.passage.error.PassageCanceledException
 import com.tweener.passage.error.PassageGatekeeperUnknownEntrantException
 import com.tweener.passage.gatekeeper.apple.error.PassageAppleGatekeeperException
 import com.tweener.passage.mapper.toEntrant
+import com.tweener.passage.mapper.toPassageAuthThrowable
 import com.tweener.passage.model.Entrant
 import com.tweener.passage.model.PassageAppleCredential
+import dev.gitlive.firebase.auth.AuthCredential
 import dev.gitlive.firebase.auth.FirebaseAuth
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -29,6 +31,7 @@ import platform.AuthenticationServices.ASAuthorizationScopeFullName
 import platform.AuthenticationServices.ASPresentationAnchor
 import platform.Foundation.NSError
 import platform.Foundation.NSPersonNameComponents
+import platform.Foundation.NSPersonNameComponentsFormatter
 import platform.Foundation.NSString
 import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.create
@@ -90,6 +93,48 @@ internal class PassageAppleGatekeeperIos(
         )
     }.onFailure { throwable ->
         println("Couldn't retrieve the credential with Apple provider: $throwable")
+    }
+
+    override suspend fun signIn(credential: PassageAppleCredential): Result<Entrant> = suspendCatching {
+        firebaseAuth.signInWithCredential(authCredential = credential.toFirebaseCredential()).user?.toEntrant()
+            ?: throw PassageGatekeeperUnknownEntrantException()
+    }.fold(
+        onSuccess = { Result.success(it) },
+        onFailure = { throwable ->
+            println("Couldn't sign in the user with the Apple credential: $throwable")
+            Result.failure(throwable.toPassageAuthThrowable())
+        }
+    )
+
+    override suspend fun reauthenticate(): Result<Unit> =
+        retrieveCredential().fold(
+            onSuccess = { credential -> reauthenticate(credential = credential) },
+            onFailure = { throwable -> Result.failure(throwable) },
+        )
+
+    override suspend fun reauthenticate(credential: PassageAppleCredential): Result<Unit> = suspendCatching {
+        firebaseAuth.currentUser?.reauthenticate(credential = credential.toFirebaseCredential())
+            ?: throw PassageGatekeeperUnknownEntrantException()
+    }.fold(
+        onSuccess = { Result.success(it) },
+        onFailure = { throwable ->
+            println("Couldn't reauthenticate the user with the Apple credential: $throwable")
+            Result.failure(throwable.toPassageAuthThrowable())
+        }
+    )
+
+    @OptIn(ExperimentalForeignApi::class)
+    override suspend fun revokeAuthorization(authorizationCode: String): Result<Unit> = suspendCancellableCoroutine { continuation ->
+        FIRAuth.auth().revokeTokenWithAuthorizationCode(authorizationCode) { error ->
+            when (error) {
+                null -> continuation.resumeIfActive(Result.success(Unit))
+
+                else -> {
+                    println("Couldn't revoke the Apple authorization: $error")
+                    continuation.resumeIfActive(Result.failure(PassageAppleGatekeeperException(message = error.localizedDescription)))
+                }
+            }
+        }
     }
 
     /**
@@ -155,6 +200,19 @@ internal class PassageAppleGatekeeperIos(
         }
     }
 }
+
+/**
+ * Passes the name along, since Apple only gives it on the first authorization and Firebase reads it from nowhere else.
+ */
+@OptIn(ExperimentalForeignApi::class)
+private fun PassageAppleCredential.toFirebaseCredential(): AuthCredential =
+    AuthCredential(
+        ios = FIROAuthProvider.appleCredentialWithIDToken(
+            idToken = identityToken,
+            rawNonce = rawNonce,
+            fullName = name?.let { NSPersonNameComponentsFormatter().personNameComponentsFromString(it) },
+        )
+    )
 
 /**
  * Raw data from an [ASAuthorizationAppleIDCredential]: the native [fullName] for the Firebase credential and a

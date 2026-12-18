@@ -285,6 +285,18 @@ passage.reauthenticateWithApple()
 passage.reauthenticateWithEmailAndPassword(params)
 ```
 
+#### Delete the account
+Firebase refuses to delete a user who signed in too long ago: `deleteCurrentUser()` then throws a `PassageRecentLoginRequiredException`. Re-authenticate the user, then call it again.
+
+For a user who signed in with Apple, Apple also requires you to revoke their authorization (App Store Review Guideline 5.1.1(v)):
+
+```kotlin
+val credential = passage.retrieveAppleCredential().getOrThrow() // Shows the Apple sheet once
+passage.reauthenticateWithApple(credential).getOrThrow()
+credential.authorizationCode?.let { passage.revokeAppleAuthorization(authorizationCode = it) }
+passage.deleteCurrentUser()
+```
+
 ### 3. Retrieve Firebase ID Token
 You can retrieve the Firebase ID token for the currently authenticated user. This is useful for authenticating requests to your backend server.
 
@@ -331,8 +343,33 @@ result.fold(
 > [!WARNING]
 > Apple delivers the user's `name` and `email` **only on the first authorization**; they are `null` on every subsequent sign-in. Capture and forward them the first time, or they are lost. As with `authenticateWithApple()`, retrieving an Apple credential only works on iOS.
 
+#### Sign in to Firebase with a credential you already have
+
+If you retrieved the credential first, pass it to Firebase without showing the provider's UI again:
+
+```kotlin
+passage.authenticateWithGoogle(credential = googleCredential)
+passage.authenticateWithApple(credential = appleCredential)
+
+passage.reauthenticateWithGoogle(credential = googleCredential)
+passage.reauthenticateWithApple(credential = appleCredential)
+```
+
 ### 5. Email actions
 You may need to [send emails](https://firebase.google.com/docs/auth/android/passing-state-in-email-actions) to the user for a password reset if the user forgot their password for instance, or for verifying the user's email address when creating an account.
+
+#### Without a custom domain
+
+The user finishes on Firebase's own page, in their browser. There is nothing to configure:
+
+```kotlin
+passage.sendEmailVerification() // To the current user
+passage.sendPasswordResetEmail(email = userEmail)
+```
+
+Your app is not told when the user is done: they come back to it and sign in.
+
+#### With links that open your app
 
 > [!IMPORTANT]
 > Passage uses Firebase Hosting domains to send emails containing universal links for authentication flows.

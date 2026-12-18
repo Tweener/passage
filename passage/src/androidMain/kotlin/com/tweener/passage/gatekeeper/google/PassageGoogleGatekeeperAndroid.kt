@@ -17,11 +17,9 @@ import com.tweener.passage.error.PassageCanceledException
 import com.tweener.passage.error.PassageGatekeeperUnknownEntrantException
 import com.tweener.passage.gatekeeper.google.error.PassageActivityContextNotInitializedException
 import com.tweener.passage.gatekeeper.google.error.PassageGoogleGatekeeperUnknownCredentialException
-import com.tweener.passage.mapper.toEntrant
 import com.tweener.passage.model.Entrant
 import com.tweener.passage.model.PassageGoogleCredential
 import dev.gitlive.firebase.auth.FirebaseAuth
-import dev.gitlive.firebase.auth.GoogleAuthProvider
 
 /**
  * An Android-specific implementation of the [PassageGoogleGatekeeper].
@@ -49,14 +47,14 @@ import dev.gitlive.firebase.auth.GoogleAuthProvider
  */
 internal class PassageGoogleGatekeeperAndroid(
     serverClientId: String,
-    private val firebaseAuth: FirebaseAuth,
+    firebaseAuth: FirebaseAuth,
     private val applicationContext: Context,
     private val activityContext: () -> Context?,
     private val useGoogleButtonFlow: Boolean,
     private val filterByAuthorizedAccounts: Boolean,
     private val autoSelectEnabled: Boolean,
     private val maxRetries: Int,
-) : PassageGoogleGatekeeper(serverClientId = serverClientId) {
+) : PassageGoogleGatekeeper(firebaseAuth = firebaseAuth, serverClientId = serverClientId) {
 
     private val credentialManager = CredentialManager.create(applicationContext)
 
@@ -71,12 +69,7 @@ internal class PassageGoogleGatekeeperAndroid(
      * @return A [Result] containing the authenticated [Entrant] if successful, or an error if the process fails.
      */
     override suspend fun signIn(params: Unit): Result<Entrant> = suspendCatching {
-        val credential = retrieveCredentialInternal().getOrThrow()
-
-        val firebaseCredential = GoogleAuthProvider.credential(idToken = credential.idToken, accessToken = credential.accessToken)
-
-        firebaseAuth.signInWithCredential(authCredential = firebaseCredential).user?.toEntrant()
-            ?: throw PassageGatekeeperUnknownEntrantException()
+        signInToFirebase(credential = retrieveCredentialInternal().getOrThrow())
     }
 
     override suspend fun retrieveCredential(): Result<PassageGoogleCredential> =
@@ -135,11 +128,7 @@ internal class PassageGoogleGatekeeperAndroid(
      */
     override suspend fun reauthenticate(): Result<Unit> = suspendCatching {
         retrieveGoogleCredential(useGoogleButtonFlow = useGoogleButtonFlow).fold(
-            onSuccess = { credential ->
-                val firebaseCredential = GoogleAuthProvider.credential(idToken = credential.idToken, accessToken = credential.accessToken)
-                firebaseAuth.currentUser?.reauthenticate(credential = firebaseCredential)
-                    ?: throw PassageGatekeeperUnknownEntrantException()
-            },
+            onSuccess = { credential -> reauthenticateToFirebase(credential = credential) },
             onFailure = { throwable ->
                 println("Couldn't re-authenticate the user. Error:\n$throwable")
 

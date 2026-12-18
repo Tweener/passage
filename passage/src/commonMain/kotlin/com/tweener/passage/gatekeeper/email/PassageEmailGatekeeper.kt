@@ -1,31 +1,22 @@
 package com.tweener.passage.gatekeeper.email
 
 import com.tweener.kmpkit.thread.suspendCatching
-import com.tweener.passage.error.PassageEmailAddressAlreadyExistsException
 import com.tweener.passage.error.PassageGatekeeperUnknownEntrantException
-import com.tweener.passage.error.PassageInvalidCredentialsException
-import com.tweener.passage.error.PassageNoUserMatchingEmailException
 import com.tweener.passage.error.PassageSignInLinkToEmailException
-import com.tweener.passage.error.PassageTooManyRequestsException
-import com.tweener.passage.error.PassageWeakPasswordException
 import com.tweener.passage.gatekeeper.PassageGatekeeper
 import com.tweener.passage.gatekeeper.email.model.PassageEmailAuthParams
 import com.tweener.passage.gatekeeper.email.model.PassageEmailVerificationParams
 import com.tweener.passage.gatekeeper.email.model.PassageForgotPasswordParams
 import com.tweener.passage.gatekeeper.email.model.PassageSignInLinkToEmailParams
 import com.tweener.passage.mapper.toEntrant
+import com.tweener.passage.mapper.toPassageAuthThrowable
 import com.tweener.passage.model.Entrant
 import dev.gitlive.firebase.Firebase
-import dev.gitlive.firebase.FirebaseTooManyRequestsException
 import dev.gitlive.firebase.auth.ActionCodeResult
 import dev.gitlive.firebase.auth.ActionCodeSettings
 import dev.gitlive.firebase.auth.AndroidPackageName
 import dev.gitlive.firebase.auth.EmailAuthProvider
 import dev.gitlive.firebase.auth.FirebaseAuth
-import dev.gitlive.firebase.auth.FirebaseAuthInvalidCredentialsException
-import dev.gitlive.firebase.auth.FirebaseAuthInvalidUserException
-import dev.gitlive.firebase.auth.FirebaseAuthUserCollisionException
-import dev.gitlive.firebase.auth.FirebaseAuthWeakPasswordException
 import dev.gitlive.firebase.auth.auth
 import kotlin.jvm.JvmInline
 
@@ -52,7 +43,7 @@ internal class PassageEmailGatekeeper(
         onSuccess = { Result.success(it) },
         onFailure = { throwable ->
             println("Couldn't sign in the user: $throwable")
-            Result.failure(mapFirebaseAuthError(throwable))
+            Result.failure(throwable.toPassageAuthThrowable())
         }
     )
 
@@ -67,7 +58,7 @@ internal class PassageEmailGatekeeper(
         onSuccess = { Result.success(it) },
         onFailure = { throwable ->
             println("Couldn't sign up the user: $throwable")
-            Result.failure(mapFirebaseAuthError(throwable))
+            Result.failure(throwable.toPassageAuthThrowable())
         }
     )
 
@@ -79,7 +70,7 @@ internal class PassageEmailGatekeeper(
         onSuccess = { Result.success(it) },
         onFailure = { throwable ->
             println("Couldn't reauthenticate the user: $throwable")
-            Result.failure(mapFirebaseAuthError(throwable))
+            Result.failure(throwable.toPassageAuthThrowable())
         }
     )
 
@@ -88,7 +79,7 @@ internal class PassageEmailGatekeeper(
      *
      * @param params The parameters required for sending the password reset email.
      */
-    suspend fun sendPasswordResetEmail(params: PassageForgotPasswordParams): Result<Unit> = suspendCatching {
+    suspend fun sendPasswordResetEmail(params: PassageForgotPasswordParams): Result<Unit> {
         val actionCodeSettings = buildActionCodeSettings(
             url = params.url,
             linkDomain = params.hostingDomain,
@@ -99,12 +90,22 @@ internal class PassageEmailGatekeeper(
             canHandleCodeInApp = params.canHandleCodeInApp,
         )
 
-        firebaseAuth.sendPasswordResetEmail(email = params.email, actionCodeSettings = actionCodeSettings)
+        return sendPasswordResetEmail(email = params.email, actionCodeSettings = actionCodeSettings)
+    }
+
+    /**
+     * Sends a password reset email.
+     *
+     * @param email The email address to send the password reset email to.
+     * @param actionCodeSettings The link settings. Null leaves them to Firebase: the user resets the password on its own page, in the browser.
+     */
+    suspend fun sendPasswordResetEmail(email: String, actionCodeSettings: ActionCodeSettings? = null): Result<Unit> = suspendCatching {
+        firebaseAuth.sendPasswordResetEmail(email = email, actionCodeSettings = actionCodeSettings)
     }.fold(
         onSuccess = { Result.success(it) },
         onFailure = { throwable ->
             println("Couldn't send reset password email: $throwable")
-            Result.failure(mapFirebaseAuthError(throwable))
+            Result.failure(throwable.toPassageAuthThrowable())
         }
     )
 
@@ -124,7 +125,7 @@ internal class PassageEmailGatekeeper(
         onSuccess = { Result.success(it) },
         onFailure = { throwable ->
             println("Couldn't verify the oobCode from the password reset email: $throwable")
-            Result.failure(mapFirebaseAuthError(throwable))
+            Result.failure(throwable.toPassageAuthThrowable())
         }
     )
 
@@ -144,7 +145,7 @@ internal class PassageEmailGatekeeper(
         onSuccess = { Result.success(it) },
         onFailure = { throwable ->
             println("Couldn't confirm the password reset: $throwable")
-            Result.failure(mapFirebaseAuthError(throwable))
+            Result.failure(throwable.toPassageAuthThrowable())
         }
     )
 
@@ -153,7 +154,7 @@ internal class PassageEmailGatekeeper(
      *
      * @param params The parameters required for sending the email address verification email.
      */
-    suspend fun sendEmailVerification(params: PassageEmailVerificationParams): Result<Unit> = suspendCatching {
+    suspend fun sendEmailVerification(params: PassageEmailVerificationParams): Result<Unit> {
         val actionCodeSettings = buildActionCodeSettings(
             url = params.url,
             linkDomain = params.hostingDomain,
@@ -164,13 +165,22 @@ internal class PassageEmailGatekeeper(
             canHandleCodeInApp = params.canHandleCodeInApp,
         )
 
+        return sendEmailVerification(actionCodeSettings = actionCodeSettings)
+    }
+
+    /**
+     * Sends an email address verification email to the current user.
+     *
+     * @param actionCodeSettings The link settings. Null leaves them to Firebase: the user verifies the address on its own page, in the browser.
+     */
+    suspend fun sendEmailVerification(actionCodeSettings: ActionCodeSettings? = null): Result<Unit> = suspendCatching {
         firebaseAuth.currentUser?.sendEmailVerification(actionCodeSettings = actionCodeSettings)
             ?: throw PassageGatekeeperUnknownEntrantException()
     }.fold(
         onSuccess = { Result.success(it) },
         onFailure = { throwable ->
             println("Couldn't send email address verification email: $throwable")
-            Result.failure(mapFirebaseAuthError(throwable))
+            Result.failure(throwable.toPassageAuthThrowable())
         }
     )
 
@@ -189,7 +199,7 @@ internal class PassageEmailGatekeeper(
             onSuccess = { Result.success(it) },
             onFailure = { throwable ->
                 println("Couldn't verify the oobCode from the email verification email: $throwable")
-                Result.failure(mapFirebaseAuthError(throwable))
+                Result.failure(throwable.toPassageAuthThrowable())
             }
         )
 
@@ -214,7 +224,7 @@ internal class PassageEmailGatekeeper(
         onSuccess = { Result.success(it) },
         onFailure = { throwable ->
             println("Couldn't send sign-in link to email: $throwable")
-            Result.failure(mapFirebaseAuthError(throwable))
+            Result.failure(throwable.toPassageAuthThrowable())
         }
     )
 
@@ -234,7 +244,7 @@ internal class PassageEmailGatekeeper(
         onSuccess = { Result.success(it) },
         onFailure = { throwable ->
             println("Couldn't sign in the user with the email link: $throwable")
-            Result.failure(mapFirebaseAuthError(throwable))
+            Result.failure(throwable.toPassageAuthThrowable())
         }
     )
 
@@ -260,14 +270,4 @@ internal class PassageEmailGatekeeper(
         Firebase.auth.applyActionCode(code = oobCode)
         Firebase.auth.currentUser?.reload() ?: Unit
     }
-
-    private fun mapFirebaseAuthError(throwable: Throwable): Throwable =
-        when (throwable) {
-            is FirebaseAuthInvalidUserException -> PassageNoUserMatchingEmailException()
-            is FirebaseAuthInvalidCredentialsException -> PassageInvalidCredentialsException()
-            is FirebaseAuthUserCollisionException -> PassageEmailAddressAlreadyExistsException()
-            is FirebaseAuthWeakPasswordException -> PassageWeakPasswordException()
-            is FirebaseTooManyRequestsException -> PassageTooManyRequestsException()
-            else -> throwable
-        }
 }

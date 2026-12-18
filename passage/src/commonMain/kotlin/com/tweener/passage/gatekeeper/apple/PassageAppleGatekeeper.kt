@@ -1,6 +1,7 @@
 package com.tweener.passage.gatekeeper.apple
 
 import com.tweener.passage.gatekeeper.PassageGatekeeper
+import com.tweener.passage.model.Entrant
 import com.tweener.passage.model.PassageAppleCredential
 
 /**
@@ -26,4 +27,31 @@ internal abstract class PassageAppleGatekeeper : PassageGatekeeper<Unit>() {
      * @return A [Result] with the raw [PassageAppleCredential], or an error if it fails.
      */
     abstract suspend fun retrieveCredential(): Result<PassageAppleCredential>
+
+    /**
+     * Signs in to Firebase with a credential that was already retrieved, without showing any UI.
+     *
+     * @param credential The credential returned by [retrieveCredential].
+     * @return A [Result] containing the authenticated [Entrant], or an error if the sign-in fails.
+     */
+    abstract suspend fun signIn(credential: PassageAppleCredential): Result<Entrant>
+
+    /**
+     * Runs the native Apple Sign-In UI, then re-authenticates the current user with the result.
+     */
+    abstract suspend fun reauthenticate(): Result<Unit>
+
+    /**
+     * Re-authenticates the current user with a credential that was already retrieved, without showing any UI.
+     *
+     * @param credential The credential returned by [retrieveCredential].
+     */
+    abstract suspend fun reauthenticate(credential: PassageAppleCredential): Result<Unit>
+
+    /**
+     * Revokes the user's Sign in with Apple authorization for this app.
+     *
+     * @param authorizationCode A fresh [PassageAppleCredential.authorizationCode].
+     */
+    abstract suspend fun revokeAuthorization(authorizationCode: String): Result<Unit>
 }

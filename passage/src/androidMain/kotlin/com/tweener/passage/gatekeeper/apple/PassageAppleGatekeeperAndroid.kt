@@ -45,6 +45,34 @@ internal class PassageAppleGatekeeperAndroid : PassageAppleGatekeeper() {
     }
 
     /**
+     * Not supported on Android: always fails with [PassageGatekeeperNotImplementedException].
+     */
+    override suspend fun signIn(credential: PassageAppleCredential): Result<Entrant> = suspendCatching {
+        throw PassageGatekeeperNotImplementedException(gatekeeper = GatekeeperType.APPLE, platform = Platform.ANDROID)
+    }
+
+    /**
+     * Not supported on Android: always fails with [PassageGatekeeperNotImplementedException].
+     */
+    override suspend fun reauthenticate(): Result<Unit> = suspendCatching {
+        throw PassageGatekeeperNotImplementedException(gatekeeper = GatekeeperType.APPLE, platform = Platform.ANDROID)
+    }
+
+    /**
+     * Not supported on Android: always fails with [PassageGatekeeperNotImplementedException].
+     */
+    override suspend fun reauthenticate(credential: PassageAppleCredential): Result<Unit> = suspendCatching {
+        throw PassageGatekeeperNotImplementedException(gatekeeper = GatekeeperType.APPLE, platform = Platform.ANDROID)
+    }
+
+    /**
+     * Not supported on Android: always fails with [PassageGatekeeperNotImplementedException].
+     */
+    override suspend fun revokeAuthorization(authorizationCode: String): Result<Unit> = suspendCatching {
+        throw PassageGatekeeperNotImplementedException(gatekeeper = GatekeeperType.APPLE, platform = Platform.ANDROID)
+    }
+
+    /**
      * Signs out the current user for Apple Sign-In on Android.
      *
      * As no session is managed for Apple Sign-In on Android, this method performs no actions.

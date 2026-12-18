@@ -1,6 +1,15 @@
 
 # Changelog
 
+## [1.10.0] - Unreleased
+- ✨ **`[FEATURE]`**: `sendEmailVerification()` and `sendPasswordResetEmail(email)` send the emails with no link settings. The link opens Firebase's own page in the browser, so neither a custom domain nor Firebase Hosting is needed. The versions that take a `hostingDomain` work as before.
+- ✨ **`[FEATURE]`**: `authenticateWithGoogle(credential)`, `authenticateWithApple(credential)`, `reauthenticateWithGoogle(credential)` and `reauthenticateWithApple(credential)` use a credential already returned by `retrieveGoogleCredential()` or `retrieveAppleCredential()`, without showing the provider's UI again.
+- ✨ **`[FEATURE]`**: 🍎 `reauthenticateWithApple()`, which the README documented but did not exist.
+- ✨ **`[FEATURE]`**: 🍎 `revokeAppleAuthorization(authorizationCode)` revokes the user's Sign in with Apple authorization through Firebase, to call before deleting their account (App Store Review Guideline 5.1.1(v)).
+- ✨ **`[FEATURE]`**: `deleteCurrentUser()` throws the new `PassageRecentLoginRequiredException` when Firebase wants the user to sign in again first.
+- 🐛 **`[FIX]`**: Report a weak password as `PassageWeakPasswordException`. It was reported as `PassageInvalidCredentialsException`.
+- 🐛 **`[FIX]`**: 🍎 Report `PassageTooManyRequestsException` when Firebase blocks repeated attempts, as on Android. It came through as a generic Firebase error.
+
 ## [1.9.3] - December 13th, 2026
 - ✨ **`[FEATURE]`**: 🍎 `PassageAppleCredential` now carries Apple's `authorizationCode` (single use, valid for five minutes), so a backend can exchange it for a refresh token and revoke the user's Sign in with Apple authorization when they delete their account (App Store Review Guideline 5.1.1(v)). It is a new optional property with a `null` default, so existing code keeps compiling.
 
